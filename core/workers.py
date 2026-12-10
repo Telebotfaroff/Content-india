@@ -192,7 +192,8 @@ class WorkerManager:
                     post_channel_path = self.settings.session_dir / "filenext_post_channel.txt"
                     post_channel = post_channel_path.read_text(encoding="utf-8").strip() if post_channel_path.exists() else ""
                     if post_channel:
-                        post_title = str(title).replace("\\n", " ").replace("`", "'")[:700]\n                        post_caption = f"🎬 {post_title}\\n\\n🔗 {job.filenext_url}"
+                        post_title = str(title).replace("\n", " ").replace("`", "'")[:700]
+                        post_caption = f"🎬 {post_title}\n\n🔗 {job.filenext_url}"
                         if thumb and thumb.exists():
                             await self.uploader.client.send_photo(
                                 chat_id=post_channel,
