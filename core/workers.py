@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from pathlib import Path
 
 from core.models import DownloadJob, JobStatus
 from core.queue import InMemoryJobQueue
 from downloader.engine import DownloadEngine
-from media.processor import prepare, format_bytes, cleanup_job_files
+from media.processor import prepare, format_bytes, format_duration, cleanup_job_files
 from uploader.wzgram import WzgramUploader
 from extractor.fetch import resolve_post_stream
 
@@ -116,15 +117,31 @@ class WorkerManager:
                 caption = f"🎬 {title}"
                 await self.notify(job, "⬆️ Upload started")
 
+                upload_started = time.monotonic()
+                last_sample_time = upload_started
+                last_sample_bytes = 0
+
                 async def progress(current, total):
-                    if total:
-                        job.upload_progress = current / total * 100
-                        job.progress = job.upload_progress
-                        await self.notify(
-                            job,
-                            f"⬆️ {job.progress:.1f}% · "
-                            f"{format_bytes(current)}/{format_bytes(total)}",
-                        )
+                    nonlocal last_sample_time, last_sample_bytes
+                    if not total:
+                        return
+                    now = time.monotonic()
+                    elapsed = max(0.001, now - last_sample_time)
+                    speed = max(0, current - last_sample_bytes) / elapsed
+                    # Smooth noisy callback deltas over the whole upload as well.
+                    average_speed = current / max(0.001, now - upload_started)
+                    display_speed = speed if speed > 0 else average_speed
+                    eta = (total - current) / display_speed if display_speed > 0 else 0
+                    last_sample_time = now
+                    last_sample_bytes = current
+                    job.upload_progress = min(100.0, current / total * 100)
+                    job.progress = job.upload_progress
+                    await self.notify(
+                        job,
+                        f"⬆️ {job.progress:.1f}% · "
+                        f"{format_bytes(current)}/{format_bytes(total)} · "
+                        f"{format_bytes(int(display_speed))}/s · ETA {format_duration(eta)}",
+                    )
 
                 dest_mode = job.metadata.get("dest_mode", "chat")
                 chat_destination = job.destination or job.metadata.get("telegram_chat_id")
