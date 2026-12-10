@@ -432,7 +432,7 @@ class BotHandlers:
                     return
                 await query.message.edit_reply_markup(reply_markup=fetch_keyboard(
                     key, req["result"], req.get("posts_page", 0), mode,
-                    bool(self.target_channel), req["dest_mode"]
+                    bool(self.target_channel), req["dest_mode"], bool(self.settings.filenext_api_key), req.get("filenext_enabled", False)
                 ))
                 await query.answer()
 
@@ -511,7 +511,7 @@ class BotHandlers:
                     f"🔗 **Streams for {post['title']}**",
                     reply_markup=fetch_keyboard(
                         key, req["result"], 0, "links",
-                        bool(self.target_channel), req["dest_mode"]
+                        bool(self.target_channel), req["dest_mode"], bool(self.settings.filenext_api_key), req.get("filenext_enabled", False)
                     ),
                 )
 
