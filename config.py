@@ -37,6 +37,8 @@ class Settings:
     thumbnail_width: int
     thumbnail_quality: int
     progress_update_interval: int
+    filenext_api_key: str
+    filenext_upload_workers: int
 
 
 def load_settings() -> Settings:
@@ -66,6 +68,8 @@ def load_settings() -> Settings:
         thumbnail_width=_int("THUMBNAIL_WIDTH", 320),
         thumbnail_quality=_int("THUMBNAIL_QUALITY", 85),
         progress_update_interval=_int("PROGRESS_UPDATE_INTERVAL", 3),
+        filenext_api_key=os.getenv("FILENEXT_API_KEY", "").strip(),
+        filenext_upload_workers=_int("FILENEXT_UPLOAD_WORKERS", 1),
     )
     for directory in (settings.session_dir, settings.download_dir, settings.temp_dir):
         directory.mkdir(parents=True, exist_ok=True)
