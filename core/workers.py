@@ -188,6 +188,23 @@ class WorkerManager:
                     job.filenext_url = result["share_url"]
                     job.metadata["filenext_file_id"] = result.get("file_id")
                     job.metadata.pop("filenext_upload_id", None)
+
+                    post_channel_path = self.settings.session_dir / "filenext_post_channel.txt"
+                    post_channel = post_channel_path.read_text(encoding="utf-8").strip() if post_channel_path.exists() else ""
+                    if post_channel:
+                        post_caption = f"🎬 **{title}**\\n\\n🔗 [Watch / Download]({job.filenext_url})"
+                        if thumb and thumb.exists():
+                            await self.uploader.client.send_photo(
+                                chat_id=post_channel,
+                                photo=str(thumb),
+                                caption=post_caption[:1024],
+                            )
+                        else:
+                            await self.uploader.client.send_message(
+                                chat_id=post_channel,
+                                text=post_caption,
+                                disable_web_page_preview=False,
+                            )
                     return result
 
                 tasks = []
