@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import mimetypes
+import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
@@ -53,7 +54,7 @@ class FileNextUploader:
             raise FileNotFoundError(f"FileNext source file missing or empty: {path}")
 
         size = path.stat().st_size
-        filename = (name or path.name)[:255]
+        filename = re.sub(r"[/\\\\\\x00-\\x1f\\x7f]+", "_", name or path.name).strip()[:255] or path.name
         connector = aiohttp.TCPConnector(limit=8, limit_per_host=8, ttl_dns_cache=300)
         async with self.semaphore, aiohttp.ClientSession(
             timeout=self.timeout, connector=connector
