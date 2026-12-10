@@ -56,7 +56,7 @@ def render_job_notification(job: DownloadJob, detail: str = "") -> str:
         lines.extend(["", f"🔗 **FileNext link:** {job.filenext_url}"])
     if job.status == JobStatus.FAILED and job.error:
         lines.extend(["", f"⚠️ {job.error[:250]}"])
-    elif detail and job.status not in (JobStatus.DOWNLOADING, JobStatus.UPLOADING):
+    elif detail:
         lines.extend(["", detail[:250]])
 
     lines.extend(["", "━━━━━━━━━━━━━━━━━━━━", "🌐 **VeloFetch** · Live transfer status"])
@@ -112,7 +112,7 @@ def render_batch_notification(batch_id: str, jobs: list[DownloadJob], detail: st
 
     if finished == total and total:
         lines.extend(["", "🏁 **Batch finished**"])
-    elif detail and not (downloading or uploading):
+    elif detail:
         lines.extend(["", detail[:180]])
 
     lines.extend(["", "━━━━━━━━━━━━━━━━━━━━", "🌐 **VeloFetch** · One live batch notification"])
