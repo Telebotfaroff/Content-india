@@ -44,6 +44,10 @@ WZGram authenticates using the bot token together with API ID and API hash. Vide
 
 Set `ADMIN_ID` to your numeric Telegram user ID to enable owner-only `/channel` management. Use `/channel` in Telegram, tap **Add / Change private channel**, then send the private channel ID (usually `-100...`) or forward a post from it. VeloFetch checks that the bot is an administrator and can post before saving the destination. The selected channel ID is stored in `sessions/target_channel.txt` (no database) and overrides optional `TARGET_CHANNEL`. Use `/channel` to remove it. New jobs offer Chat Only, Channel Only, and Chat + Channel choices. Channel Only uploads directly to the configured channel without sending a copy to the command chat. The bot must be an administrator with permission to post in the target channel.
 
+## FileNext uploads
+
+Set `FILENEXT_API_KEY` using a key created at `https://filenext.in/account/api-keys`. Each `/ytdlp` and `/fetch` download menu then includes a **FileNext ON/OFF** toggle. Enable it to send the same completed video to FileNext and the selected Telegram destination concurrently. FileNext uses the v1 chunked-upload API, requests signed part URLs, retries failed parts, and returns a public share URL. Files larger than 100 MB are handled through chunked uploads. Set `FILENEXT_UPLOAD_WORKERS` to control FileNext concurrency independently. The key is optional; without it, the FileNext toggle is hidden. Keep the key in an environment variable and never commit it. Failed dual-destination jobs retain their local file; an interrupted FileNext upload ID is retained in the in-memory job metadata for a later retry path.
+
 ## Telegram notifications
 
 Each download uses one editable live status message from start to finish—download, processing, upload and completion. Batch jobs share one dashboard-style message showing total completion, the active download and active Telegram upload with separate progress bars. Updates are throttled to avoid flooding Telegram, and the bot edits the existing message instead of sending a new message for every stage.
