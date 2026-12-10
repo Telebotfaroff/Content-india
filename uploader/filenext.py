@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import mimetypes
 from pathlib import Path
 from typing import Awaitable, Callable
 
@@ -63,7 +64,7 @@ class FileNextUploader:
             else:
                 up = await self._json_request(
                     session, "POST", "/uploads",
-                    json={"name": filename, "size": size, "mime": "video/mp4"},
+                    json={"name": filename, "size": size, "mime": mimetypes.guess_type(filename)[0] or "application/octet-stream"},
                 )
                 stored = set()
 
