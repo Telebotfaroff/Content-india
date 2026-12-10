@@ -15,6 +15,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install pytest pytest-asyncio python-dotenv aiohttp pillow
+      - run: python -m pip install pytest pytest-asyncio python-dotenv aiohttp pillow git+https://github.com/rjriajul/wzgram.git
       - run: python -m compileall -q .
       - run: python -m pytest -q
