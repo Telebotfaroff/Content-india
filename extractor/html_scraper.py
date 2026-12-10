@@ -83,7 +83,7 @@ def _extract_embedded_sources(page: str, base_url: str) -> tuple[list[tuple[str,
                 if full not in seen_frames:
                     seen_frames.add(full)
                     frames.append(full)
-            elif VIDEO_EXT.search(full) or re.search(r"(?:\.php|/)(?:video|stream|play|download|file)(?:[/?]|$)", full, re.I):
+            elif VIDEO_EXT.search(full) or (attr.lower() in ("src", "data-src", "data-file", "data-video", "data-hls", "data-dash", "file", "source") and re.search(r"/(?:video|stream|play|download|file)(?:[./?_-]|$)|\.php(?:[?#]|$)|[?&](?:file|url|video|src)=", full, re.I)):
                 add(raw, f"{name.title()} {attr}")
 
     # Player configuration objects and escaped URLs in inline scripts.
@@ -127,7 +127,7 @@ async def scrape_html(url: str) -> dict:
         def add_candidate(raw: str, label: str = "", base_url: str = url):
             full = _resolve(base_url, raw)
             if not full or full in seen_direct or IMAGE_EXT.search(full): return
-            if not VIDEO_EXT.search(full) and not re.search(r"/(dload|download|dl|get_file|file|stream|play)/|download=", full, re.I): return
+            if not VIDEO_EXT.search(full) and not re.search(r"/(dload|download|dl|get_file|file|stream|play)/|download=|\.php(?:[?#]|$)|[?&](?:file|url|video|src)=", full, re.I): return
             seen_direct.add(full)
             qm = re.search(r"\b(2160p|1440p|1080p|720p|480p|360p|240p|4k|2k)\b", label + " " + full, re.I)
             quality = qm.group(1).lower() if qm else "best"
