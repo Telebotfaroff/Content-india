@@ -32,6 +32,8 @@ class DownloadJob:
     progress: float = 0.0
     download_progress: float = 0.0
     upload_progress: float = 0.0
+    filenext_progress: float = 0.0
+    filenext_url: str | None = None
     title: str | None = None
     file_path: Path | None = None
     error: str | None = None
