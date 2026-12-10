@@ -30,14 +30,21 @@ class FileNextUploader:
         return {"Authorization": f"Bearer {self.api_key}"}
 
     async def _json_request(self, session, method, path, *, json=None):
-        async with session.request(
-            method, f"{API}{path}", headers=self._headers(), json=json
-        ) as response:
-            payload = await response.json(content_type=None)
-            if response.status >= 400:
+        for attempt in range(5):
+            async with session.request(
+                method, f"{API}{path}", headers=self._headers(), json=json
+            ) as response:
+                payload = await response.json(content_type=None)
+                if response.status < 400:
+                    return payload
                 message = payload.get("error") or payload.get("message") or str(payload)
-                raise RuntimeError(f"FileNext API {response.status}: {message}")
-            return payload
+                if response.status < 500 and response.status != 429:
+                    raise RuntimeError(f"FileNext API {response.status}: {message}")
+                if attempt == 4:
+                    raise RuntimeError(f"FileNext API {response.status}: {message}")
+                retry_after = response.headers.get("Retry-After")
+                delay = float(retry_after) if retry_after and retry_after.isdigit() else 2 ** attempt
+            await asyncio.sleep(min(30, max(1, delay)))
 
     async def upload(
         self,
