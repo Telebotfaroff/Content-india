@@ -8,11 +8,13 @@ from io import BytesIO
 from pathlib import Path
 
 import aiohttp
-from PIL import Image
+from PIL import Image, ImageOps
 
 from config import Settings
 
 log = logging.getLogger(__name__)
+TELEGRAM_THUMB_MAX_SIDE = 320
+TELEGRAM_THUMB_MAX_BYTES = 200 * 1024
 
 
 def format_bytes(n: int) -> str:
@@ -49,47 +51,95 @@ async def probe(path: Path) -> dict:
     }
 
 
+def _save_telegram_thumbnail(image: Image.Image, target: Path, settings: Settings) -> Path | None:
+    """Normalize source/generated artwork to Telegram's JPEG thumbnail limits."""
+    try:
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        max_side = min(TELEGRAM_THUMB_MAX_SIDE, max(1, settings.thumbnail_width))
+        image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        quality = max(40, min(95, settings.thumbnail_quality))
+        target.parent.mkdir(parents=True, exist_ok=True)
+
+        # Reduce quality first, then dimensions, until the thumbnail is <200 KiB.
+        while True:
+            image.save(target, "JPEG", quality=quality, optimize=True, progressive=False)
+            if target.stat().st_size < TELEGRAM_THUMB_MAX_BYTES:
+                return target
+            if quality > 45:
+                quality -= 10
+            elif max(image.size) > 160:
+                image.thumbnail((max(160, max(image.size) - 40),) * 2, Image.Resampling.LANCZOS)
+                quality = 70
+            else:
+                target.unlink(missing_ok=True)
+                return None
+    except Exception:
+        log.debug("Could not normalize Telegram thumbnail", exc_info=True)
+        return None
+
+
 async def create_thumbnail(path: Path, settings: Settings) -> Path | None:
+    """Create a representative frame from the video, rather than its opening frame."""
     if not shutil.which("ffmpeg"): return None
     target=settings.temp_dir/f"{path.stem}_thumb.jpg"
-    vf=f"scale='min({settings.thumbnail_width},iw)':-2"
+    max_side=min(TELEGRAM_THUMB_MAX_SIDE, max(1, settings.thumbnail_width))
+    vf=(
+        "thumbnail=100,"
+        f"scale=w='min({max_side},iw)':h='min({max_side},ih)':"
+        "force_original_aspect_ratio=decrease"
+    )
     quality=max(2,min(31,round((100-settings.thumbnail_quality)/4)))
     proc=await asyncio.create_subprocess_exec(
-        "ffmpeg","-y","-ss",str(settings.thumbnail_timestamp),"-i",str(path),
-        "-frames:v","1","-vf",vf,"-q:v",str(quality),str(target),
+        "ffmpeg","-y","-i",str(path),"-vf",vf,"-frames:v","1",
+        "-q:v",str(quality),str(target),
         stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL
     )
-    await proc.wait()
-    if proc.returncode==0 and target.exists() and target.stat().st_size<200*1024: return target
+    try:
+        await asyncio.wait_for(proc.wait(), timeout=45)
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.wait()
+        target.unlink(missing_ok=True)
+        return None
+    if proc.returncode == 0 and target.exists():
+        try:
+            with Image.open(target) as image:
+                return _save_telegram_thumbnail(image, target, settings)
+        except Exception:
+            target.unlink(missing_ok=True)
     return None
 
 
 async def download_post_thumbnail(url: str, job_id: str, settings: Settings) -> Path | None:
+    """Prefer the website's poster; normalize it and reject oversized/invalid responses."""
     if not url: return None
+    target=settings.temp_dir/f"{job_id}_post_thumb.jpg"
     try:
-        timeout=aiohttp.ClientTimeout(total=10,connect=5)
+        timeout=aiohttp.ClientTimeout(total=12,connect=5)
         async with aiohttp.ClientSession(timeout=timeout,headers={"User-Agent":"Mozilla/5.0"}) as session:
             async with session.get(url) as response:
                 response.raise_for_status()
-                raw=await response.content.read(5*1024*1024)
-        image=Image.open(BytesIO(raw)).convert("RGB")
-        image.thumbnail((settings.thumbnail_width, settings.thumbnail_width))
-        target=settings.temp_dir/f"{job_id}_post_thumb.jpg"
-        image.save(target,"JPEG",quality=settings.thumbnail_quality,optimize=True)
-        if target.stat().st_size>200*1024:
-            image.save(target,"JPEG",quality=65,optimize=True)
-        return target if target.exists() and target.stat().st_size<200*1024 else None
+                if response.content_length and response.content_length > 5 * 1024 * 1024:
+                    return None
+                raw=await response.content.read(5 * 1024 * 1024 + 1)
+                if len(raw) > 5 * 1024 * 1024:
+                    return None
+        with Image.open(BytesIO(raw)) as image:
+            image.load()
+            return _save_telegram_thumbnail(image, target, settings)
     except Exception:
+        log.debug("Source thumbnail unavailable; video-frame fallback will be used", exc_info=True)
+        target.unlink(missing_ok=True)
         return None
 
 
 async def prepare(path: Path, settings: Settings, job_id: str="", source_thumbnail_url: str="") -> tuple[dict,Path|None]:
     metadata=await probe(path)
+    # Source poster is preferred. A representative video frame is the fallback.
     thumb=await download_post_thumbnail(source_thumbnail_url,job_id,settings) if source_thumbnail_url else None
     if thumb is None:
         thumb=await create_thumbnail(path,settings)
     return metadata,thumb
-
 
 
 def cleanup_job_files(job_id: str, settings: Settings, file_path: Path | None = None,
@@ -124,7 +174,6 @@ def cleanup_job_files(job_id: str, settings: Settings, file_path: Path | None = 
     for path in candidates:
         try:
             resolved = path.resolve()
-            # Explicit paths must remain inside VeloFetch's managed folders.
             if not any(resolved == root or root in resolved.parents for root in protected_dirs):
                 continue
             if not resolved.is_file():
