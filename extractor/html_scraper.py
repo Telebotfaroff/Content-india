@@ -13,7 +13,7 @@ from extractor.models import DirectLink, DiscoveredPost
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"
 VIDEO_EXT = re.compile(r"\.(mp4|mkv|webm|mov|avi|flv|m4v|m3u8|mpd)(?:[?#]|$)", re.I)
-IMAGE_EXT = re.compile(r"\.(jpg|jpeg|png|gif|webp|svg|css|js|ico|woff|ttf|php|html|htm)(?:\?|$)", re.I)
+IMAGE_EXT = re.compile(r"\.(jpg|jpeg|png|gif|webp|svg|css|js|ico|woff|ttf|html|htm)(?:[?#]|$)", re.I)
 SKIP_PATH = re.compile(r"/(cat|category|categories|tag|tags|pornstar|pornstars|model|models|channel|channels|user|users|profile|search|login|signup|register|terms|privacy|dmca|contact|about|faq|help|language|photos|pics|gallery|galleries|live|cams|ads|out|go|author|wp-content|wp-json|wp-admin|feed|comments|page)\b", re.I)
 KNOWN_POST = re.compile(r"/(video-[a-z0-9_-]+|hd-porn/[a-z0-9_-]+|watch\?v=[a-z0-9_-]+|videos?/[a-z0-9_-]{3,}|v/[a-z0-9_-]{3,}|view_video[^\s\"'<>]*|movie/[a-z0-9_-]+|clip/[a-z0-9_-]+|post/[a-z0-9_-]+|episode/[a-z0-9_-]+|embed/[a-z0-9_-]+)", re.I)
 
@@ -55,6 +55,7 @@ async def _head_size(session, url: str, referer: str = "") -> int:
 
 def _extract_embedded_sources(page: str, base_url: str) -> tuple[list[tuple[str, str]], list[str]]:
     """Extract media URLs and iframe URLs without executing page JavaScript."""
+    page = page.replace(r"\\/", "/").replace(r"\\u0026", "&")
     media: list[tuple[str, str]] = []
     frames: list[str] = []
     seen_media: set[str] = set()
