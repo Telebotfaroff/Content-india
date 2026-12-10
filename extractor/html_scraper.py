@@ -79,7 +79,7 @@ def _extract_embedded_sources(page: str, base_url: str) -> tuple[list[tuple[str,
             full = _resolve(base_url, raw)
             if not full:
                 continue
-            if name == "iframe" and attr.lower() in ("src", "data-src"):
+            if name == "iframe" and attr.lower() in ("src", "data-src") and not VIDEO_EXT.search(full):
                 if full not in seen_frames:
                     seen_frames.add(full)
                     frames.append(full)
