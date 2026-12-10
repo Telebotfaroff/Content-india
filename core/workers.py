@@ -181,7 +181,7 @@ class WorkerManager:
                 async def filenext_delivery():
                     result = await self.filenext_uploader.upload(
                         job.file_path,
-                        name=job.file_path.name,
+                        name=f"{title}{job.file_path.suffix or '.mp4'}",
                         progress=filenext_progress,
                         upload_id=job.metadata.get("filenext_upload_id"),
                     )
