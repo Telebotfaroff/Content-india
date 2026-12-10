@@ -18,7 +18,8 @@ Python-only Telegram video downloader and uploader.
 - `/fetch <url>` — scan a page for discovered posts and direct streams
 - `/autofetch` — learn a site's pagination from page 1 and page 2 URLs, scan a chosen number of pages, deduplicate posts and queue them as one batch (default quality: 1080p)
 - `/queue` — show current in-memory jobs
-- `/channel` — owner-only Telegram video upload-channel manager\n- `/filenextchannel` — owner-only FileNext share-link post-channel manager
+- `/channel` — owner-only Telegram video upload-channel manager
+- `/filenextchannel` — owner-only FileNext share-link post-channel manager
 - `/cancel <job_id>` — cancel a job
 
 Reply to a message containing a URL with `/ytdlp` or `/fetch` to use its URL. `/autofetch` is a separate guided flow: send the base URL, the page-2 URL, then the total page count (2–200). Use `/cancel` during setup to stop it.
