@@ -48,7 +48,12 @@ def render_job_notification(job: DownloadJob, detail: str = "") -> str:
     if job.status in (JobStatus.UPLOADING, JobStatus.COMPLETED):
         pct = 100 if job.status == JobStatus.COMPLETED else job.upload_progress
         lines.extend(["", f"⬆️ **Telegram upload**  {pct:.0f}%", f"`{_bar(pct)}`"])
+        if job.metadata.get("filenext_enabled"):
+            fn_pct = 100 if job.status == JobStatus.COMPLETED else job.filenext_progress
+            lines.extend(["", f"☁️ **FileNext upload**  {fn_pct:.0f}%", f"`{_bar(fn_pct)}`"])
 
+    if job.filenext_url:
+        lines.extend(["", f"🔗 **FileNext link:** {job.filenext_url}"])
     if job.status == JobStatus.FAILED and job.error:
         lines.extend(["", f"⚠️ {job.error[:250]}"])
     elif detail and job.status not in (JobStatus.DOWNLOADING, JobStatus.UPLOADING):
@@ -89,8 +94,10 @@ def render_batch_notification(batch_id: str, jobs: list[DownloadJob], detail: st
         lines.extend([
             "",
             f"⬆️ **NOW UPLOADING** · {_title(uploading)}",
-            f"`{_bar(uploading.upload_progress)}` {uploading.upload_progress:.0f}%",
+            f"Telegram `{_bar(uploading.upload_progress)}` {uploading.upload_progress:.0f}%",
         ])
+        if uploading.metadata.get("filenext_enabled"):
+            lines.append(f"FileNext `{_bar(uploading.filenext_progress)}` {uploading.filenext_progress:.0f}%")
 
     waiting = sum(j.status == JobStatus.QUEUED for j in jobs)
     processing = sum(j.status in (JobStatus.PROCESSING, JobStatus.READY) for j in jobs)
