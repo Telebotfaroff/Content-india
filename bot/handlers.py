@@ -104,10 +104,10 @@ class BotHandlers:
             if not self.settings.filenext_api_key:
                 await message.reply_text("Set FILENEXT_API_KEY first, then restart VeloFetch.")
                 return
-            current = f"\\nCurrent FileNext post channel: `{self.filenext_post_channel}`" if self.filenext_post_channel else "\\nNo FileNext post channel configured."
+            current = f"\nCurrent FileNext post channel: `{self.filenext_post_channel}`" if self.filenext_post_channel else "\nNo FileNext post channel configured."
             await message.reply_text(
                 "☁️ **FileNext link-post channel**" + current +
-                "\\n\\nAfter each FileNext upload, VeloFetch posts the video thumbnail, title and public share link here. "
+                "\n\nAfter each FileNext upload, VeloFetch posts the video thumbnail, title and public share link here. "
                 "Add the channel ID or forward a post from that channel. The bot must be an administrator with permission to post photos/messages.",
                 reply_markup=self._filenext_channel_keyboard(),
             )
@@ -212,12 +212,12 @@ class BotHandlers:
                     self.filenext_channel_path.write_text(self.filenext_post_channel, encoding="utf-8")
                     self.filenext_channel_sessions.pop(session_key, None)
                     await message.reply_text(
-                        f"✅ FileNext post channel saved: **{getattr(chat, 'title', 'Channel')}**\\n"
-                        f"ID: `{self.filenext_post_channel}`\\n"
+                        f"✅ FileNext post channel saved: **{getattr(chat, 'title', 'Channel')}**\n"
+                        f"ID: `{self.filenext_post_channel}`\n"
                         "Each successful FileNext upload will post its thumbnail, title and share link here."
                     )
                 except Exception as exc:
-                    await message.reply_text(f"❌ Could not add FileNext post channel: {exc}\\nTry again or send /cancel.")
+                    await message.reply_text(f"❌ Could not add FileNext post channel: {exc}\nTry again or send /cancel.")
                 return
 
             if session_key in self.channel_sessions:
@@ -418,7 +418,7 @@ class BotHandlers:
                     self.filenext_channel_sessions[session_key] = True
                     await query.message.reply_text(
                         "Send the FileNext post channel ID (usually -100...) or @username, "
-                        "or forward a post from that channel. The bot must be an admin with post permissions.\\n"
+                        "or forward a post from that channel. The bot must be an admin with post permissions.\n"
                         "Send /cancel to stop."
                     )
                     await query.answer("Waiting for FileNext post channel")
