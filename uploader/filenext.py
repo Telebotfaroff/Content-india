@@ -54,7 +54,7 @@ class FileNextUploader:
 
         size = path.stat().st_size
         raw_name = name or path.name
-        filename = "".join("_" if ch in "/\\\\\\" or ord(ch) < 32 or ord(ch) == 127 else ch for ch in raw_name).strip()[:255] or path.name
+        filename = "".join("_" if ch == "/" or ch == chr(92) or ord(ch) < 32 or ord(ch) == 127 else ch for ch in raw_name).strip()[:255] or path.name
         connector = aiohttp.TCPConnector(limit=8, limit_per_host=8, ttl_dns_cache=300)
         async with self.semaphore, aiohttp.ClientSession(
             timeout=self.timeout, connector=connector
