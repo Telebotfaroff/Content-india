@@ -78,7 +78,7 @@ def _save_telegram_thumbnail(image: Image.Image, target: Path, settings: Setting
         return None
 
 
-async def create_thumbnail(path: Path, settings: Settings) -> Path | None:
+async def create_thumbnail(path: Path, settings: Settings, duration: float = 0) -> Path | None:
     """Create a representative frame from the video, rather than its opening frame."""
     if not shutil.which("ffmpeg"): return None
     target=settings.temp_dir/f"{path.stem}_thumb.jpg"
@@ -89,8 +89,9 @@ async def create_thumbnail(path: Path, settings: Settings) -> Path | None:
         "force_original_aspect_ratio=decrease"
     )
     quality=max(2,min(31,round((100-settings.thumbnail_quality)/4)))
+    seek = max(0.0, duration * 0.45)
     proc=await asyncio.create_subprocess_exec(
-        "ffmpeg","-y","-i",str(path),"-vf",vf,"-frames:v","1",
+        "ffmpeg","-y","-ss",f"{seek:.2f}","-i",str(path),"-vf",vf,"-frames:v","1",
         "-q:v",str(quality),str(target),
         stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL
     )
@@ -138,7 +139,7 @@ async def prepare(path: Path, settings: Settings, job_id: str="", source_thumbna
     # Source poster is preferred. A representative video frame is the fallback.
     thumb=await download_post_thumbnail(source_thumbnail_url,job_id,settings) if source_thumbnail_url else None
     if thumb is None:
-        thumb=await create_thumbnail(path,settings)
+        thumb=await create_thumbnail(path,settings,metadata.get("duration", 0))
     return metadata,thumb
 
 
