@@ -89,7 +89,7 @@ async def create_thumbnail(path: Path, settings: Settings, duration: float = 0) 
         "force_original_aspect_ratio=decrease"
     )
     quality=max(2,min(31,round((100-settings.thumbnail_quality)/4)))
-    seek = max(0.0, duration * 0.45)
+    seek = max(0.0, duration * 0.45) if duration > 0 else max(0, settings.thumbnail_timestamp)
     proc=await asyncio.create_subprocess_exec(
         "ffmpeg","-y","-ss",f"{seek:.2f}","-i",str(path),"-vf",vf,"-frames:v","1",
         "-q:v",str(quality),str(target),
