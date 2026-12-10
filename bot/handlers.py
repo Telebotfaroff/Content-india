@@ -99,6 +99,7 @@ class BotHandlers:
                 "dest_mode": "both" if self.target_channel else "chat",
                 "filenext_enabled": False,
             }
+            self.pending[key] = req
             prompt = await message.reply_text(
                 f"🎬 Select quality for {url}",
                 reply_markup=quality_keyboard(key, bool(self.target_channel), req["dest_mode"], bool(self.settings.filenext_api_key), req.get("filenext_enabled", False)),
