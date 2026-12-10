@@ -12,7 +12,7 @@ from extractor.models import DirectLink, DiscoveredPost
 
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"
-VIDEO_EXT = re.compile(r"\.(mp4|mkv|webm|mov|avi|flv|m4v|m3u8)(?:\?|$)", re.I)
+VIDEO_EXT = re.compile(r"\.(mp4|mkv|webm|mov|avi|flv|m4v|m3u8|mpd)(?:[?#]|$)", re.I)
 IMAGE_EXT = re.compile(r"\.(jpg|jpeg|png|gif|webp|svg|css|js|ico|woff|ttf|php|html|htm)(?:\?|$)", re.I)
 SKIP_PATH = re.compile(r"/(cat|category|categories|tag|tags|pornstar|pornstars|model|models|channel|channels|user|users|profile|search|login|signup|register|terms|privacy|dmca|contact|about|faq|help|language|photos|pics|gallery|galleries|live|cams|ads|out|go|author|wp-content|wp-json|wp-admin|feed|comments|page)\b", re.I)
 KNOWN_POST = re.compile(r"/(video-[a-z0-9_-]+|hd-porn/[a-z0-9_-]+|watch\?v=[a-z0-9_-]+|videos?/[a-z0-9_-]{3,}|v/[a-z0-9_-]{3,}|view_video[^\s\"'<>]*|movie/[a-z0-9_-]+|clip/[a-z0-9_-]+|post/[a-z0-9_-]+|episode/[a-z0-9_-]+|embed/[a-z0-9_-]+)", re.I)
@@ -50,6 +50,64 @@ async def _head_size(session, url: str, referer: str = "") -> int:
     except Exception:
         return 0
 
+
+
+
+def _extract_embedded_sources(page: str, base_url: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """Extract media URLs and iframe URLs without executing page JavaScript."""
+    media: list[tuple[str, str]] = []
+    frames: list[str] = []
+    seen_media: set[str] = set()
+    seen_frames: set[str] = set()
+
+    def add(raw: str, label: str = ""):
+        value = _resolve(base_url, raw)
+        if value and value not in seen_media:
+            seen_media.add(value)
+            media.append((value, label))
+
+    attr_re = re.compile(
+        r"""\\b(src|href|data-src|data-file|data-video|data-hls|data-dash|data-mp4|data-url|data-embed|file|source|content)\\s*=\\s*["']([^"']+)["']""",
+        re.I,
+    )
+    for tag_match in re.finditer(r"<(?:video|source|iframe|embed|object|div|a)\\b[^>]*>", page, re.I):
+        tag = tag_match.group(0)
+        name_match = re.match(r"<(\\w+)", tag)
+        name = name_match.group(1).lower() if name_match else ""
+        for attr, raw in attr_re.findall(tag):
+            full = _resolve(base_url, raw)
+            if not full:
+                continue
+            if name == "iframe" and attr.lower() in ("src", "data-src"):
+                if full not in seen_frames:
+                    seen_frames.add(full)
+                    frames.append(full)
+            elif VIDEO_EXT.search(full) or re.search(r"(?:\\.php|/)(?:video|stream|play|download|file)(?:[/?]|$)", full, re.I):
+                add(raw, f"{name.title()} {attr}")
+
+    # Player configuration objects and escaped URLs in inline scripts.
+    for match in re.finditer(r"""["']((?:https?:)?(?:\\/\\/)[^"'<>\\s]+?)["']""", page, re.I):
+        raw = match.group(1).replace(r"\\/", "/")
+        if VIDEO_EXT.search(raw):
+            add(raw, "Embedded player source")
+
+    config_re = re.compile(
+        r"""(?:file|src|source|hls|dash|url|videoUrl|contentUrl)\\s*["']?\\s*:\\s*["']([^"']+)["']""",
+        re.I,
+    )
+    for match in config_re.finditer(page):
+        raw = match.group(1).replace(r"\\/", "/").replace(r"\\u0026", "&")
+        if VIDEO_EXT.search(raw) or raw.startswith(("http://", "https://", "//", "/")):
+            add(raw, "Player configuration")
+
+    # HLS/DASH and direct files embedded in scripts or serialized JSON.
+    pattern = r"""(?:https?:)?(?:\\/\\/|/)[^"'<>\\s]+?\\.(?:m3u8|mpd|mp4|mkv|webm|m4v)(?:\\?[^"'<>\\s]*)?"""
+    for match in re.finditer(pattern, page, re.I):
+        add(match.group(0).replace(r"\\/", "/"), "Embedded media URL")
+
+    return media, frames
+
+
 async def scrape_html(url: str) -> dict:
     timeout = aiohttp.ClientTimeout(total=14, connect=8)
     headers = {"User-Agent": UA, "Accept": "text/html,application/xhtml+xml"}
@@ -65,10 +123,10 @@ async def scrape_html(url: str) -> dict:
         base_host = (urlparse(url).hostname or "").removeprefix("www.").lower()
         self_norm = _dedup(url)
 
-        def add_candidate(raw: str, label: str = ""):
-            full = _resolve(url, raw)
+        def add_candidate(raw: str, label: str = "", base_url: str = url):
+            full = _resolve(base_url, raw)
             if not full or full in seen_direct or IMAGE_EXT.search(full): return
-            if not VIDEO_EXT.search(full) and not re.search(r"/(dload|download|dl|get_file|file)/|download=", full, re.I): return
+            if not VIDEO_EXT.search(full) and not re.search(r"/(dload|download|dl|get_file|file|stream|play)/|download=", full, re.I): return
             seen_direct.add(full)
             qm = re.search(r"\b(2160p|1440p|1080p|720p|480p|360p|240p|4k|2k)\b", label + " " + full, re.I)
             quality = qm.group(1).lower() if qm else "best"
@@ -79,7 +137,7 @@ async def scrape_html(url: str) -> dict:
                 id=f"html-{len(links)+1}", directUrl=full, quality=quality,
                 resolution=quality if quality != "best" else "Direct", ext=ext,
                 filesize=size, filesizeFormatted=label if size else "Direct Link",
-                sourceType="hls-stream" if ext == "m3u8" else "html-download",
+                sourceType="hls-stream" if ext in ("m3u8", "mpd") else "html-download",
                 label=html.unescape(re.sub(r"<[^>]+>", " ", label)) or f"{quality} Direct {ext.upper()}",
             ))
 
@@ -160,6 +218,39 @@ async def scrape_html(url: str) -> dict:
         # Raw video URLs embedded in scripts/JSON.
         for m in re.finditer(r"https?:\\?/\\?/[^\s\"'<>\\]+\.(?:mp4|mkv|webm|m3u8)(?:\?[^\s\"'<>\\]+)?", text, re.I):
             add_candidate(m.group(0))
+
+        # Universal player extraction and bounded iframe traversal.
+        media_urls, iframe_urls = _extract_embedded_sources(text, url)
+        for media_url, label in media_urls:
+            add_candidate(media_url, label, url)
+
+        visited_frames = {_dedup(url)}
+        frame_queue = [(frame, 1) for frame in iframe_urls[:12]]
+        while frame_queue:
+            frame_url, depth = frame_queue.pop(0)
+            norm_frame = _dedup(frame_url)
+            if norm_frame in visited_frames or depth > 2 or len(visited_frames) >= 20:
+                continue
+            visited_frames.add(norm_frame)
+            try:
+                async with session.get(
+                    frame_url,
+                    headers={"Referer": url, "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"},
+                    allow_redirects=True,
+                    timeout=aiohttp.ClientTimeout(total=8, connect=4),
+                ) as frame_response:
+                    content_type = frame_response.headers.get("Content-Type", "").lower()
+                    if "html" not in content_type and "text/" not in content_type and "json" not in content_type:
+                        continue
+                    frame_text = await frame_response.text(errors="replace")
+                    final_frame_url = str(frame_response.url)
+                frame_media, nested_frames = _extract_embedded_sources(frame_text, final_frame_url)
+                for media_url, label in frame_media:
+                    add_candidate(media_url, label, final_frame_url)
+                if depth < 2:
+                    frame_queue.extend((item, depth + 1) for item in nested_frames[:8])
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                continue
 
         # Enrich at most 10 direct links with HEAD sizes, in parallel.
         pending_sizes = [
