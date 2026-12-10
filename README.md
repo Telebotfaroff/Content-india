@@ -36,7 +36,7 @@ Reply to a message containing a URL with `/ytdlp` or `/fetch` to use its URL. `/
 
 ## Download/upload pipeline
 
-Batch downloads run one video at a time by default. As soon as a video finishes downloading and processing, it is handed to the upload worker; the next video downloads while the previous one uploads. The pipeline is bounded to the active upload plus one next file, so a large batch does not fill Colab's local disk before uploads begin. After every selected Telegram destination confirms the upload, VeloFetch automatically removes the video, thumbnail, and job-specific temporary/partial files (including downloader sidecars) from its managed download/temp folders. Failed uploads keep their files for retry or inspection. Increase `DOWNLOAD_WORKERS` only if you intentionally want parallel downloads and have enough storage.
+Batch downloads run one video at a time by default. As soon as a video finishes downloading and processing, it is handed to the upload worker; the next video downloads while the previous one uploads. The pipeline is bounded to the active upload plus one next file, so a large batch does not fill Colab's local disk before uploads begin. After every selected destination (Telegram and, when enabled, FileNext) confirms the upload, VeloFetch automatically removes the video, thumbnail, and job-specific temporary/partial files (including downloader sidecars) from its managed download/temp folders. Failed uploads keep their files for retry or inspection. Increase `DOWNLOAD_WORKERS` only if you intentionally want parallel downloads and have enough storage.
 
 ## Upload behaviour
 
@@ -50,11 +50,11 @@ Set `FILENEXT_API_KEY` using a key created at `https://filenext.in/account/api-k
 
 ## Telegram notifications
 
-Each download uses one editable live status message from start to finish—download, processing, upload and completion. Batch jobs share one dashboard-style message showing total completion, the active download and active Telegram upload with separate progress bars. Updates are throttled to avoid flooding Telegram, and the bot edits the existing message instead of sending a new message for every stage.
+Each download uses one editable live status message from start to finish—download, processing, upload and completion. Batch jobs share one dashboard-style message showing total completion, the active download and active upload with separate Telegram and FileNext progress bars. Updates are throttled to avoid flooding Telegram, and the bot edits the existing message instead of sending a new message for every stage.
 
 ## Google Colab
 
-Open [VeloFetch_Colab.ipynb](VeloFetch_Colab.ipynb) in Google Colab and run the cells from top to bottom. The notebook clones the repository, installs FFmpeg/aria2 and Python requirements, prompts for `BOT_TOKEN`, `API_ID`, `API_HASH`, and `ADMIN_ID`, then starts the bot with live logs. `TARGET_CHANNEL` is optional; you can also add a private channel later with `/channel`.
+Open [VeloFetch_Colab.ipynb](VeloFetch_Colab.ipynb) in Google Colab and run the cells from top to bottom. The notebook clones the repository, installs FFmpeg/aria2 and Python requirements, prompts for Telegram credentials and an optional `FILENEXT_API_KEY`, then starts the bot with live logs. `TARGET_CHANNEL` is optional; you can also add a private channel later with `/channel`.
 
 The credentials are entered at runtime rather than saved in the notebook. Keep the final run cell active while the bot is running. Colab runtimes are temporary, so the in-memory queue, WZGram session files and local downloads do not survive a runtime reset.
 
