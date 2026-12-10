@@ -9,6 +9,7 @@ from core.queue import InMemoryJobQueue
 from core.workers import WorkerManager
 from downloader.engine import DownloadEngine
 from uploader.wzgram import WzgramUploader, apply_wzgram_tuning
+from uploader.filenext import FileNextUploader
 from bot.handlers import BotHandlers
 from bot.notifications import render_job_notification, render_batch_notification
 
@@ -47,11 +48,9 @@ async def main():
         chat_id = job.metadata.get("telegram_chat_id") or job.destination
         if not chat_id:
             return
-
         is_batch = bool(job.batch_id)
         key = f"batch:{job.batch_id}" if is_batch else f"job:{job.id}"
         lock = notification_locks.setdefault(key, asyncio.Lock())
-
         async with lock:
             now = time.monotonic()
             jobs = (
@@ -65,12 +64,10 @@ async def main():
             if not terminal and now - last_notification_edit.get(key, 0) < settings.progress_update_interval:
                 return
             last_notification_edit[key] = now
-
             content = (
                 render_batch_notification(job.batch_id, jobs, detail)
                 if is_batch else render_job_notification(job, detail)
             )
-
             message_id = (
                 batch_notification_ids.get(job.batch_id) if is_batch
                 else job.metadata.get("telegram_message_id")
@@ -92,14 +89,16 @@ async def main():
                     else:
                         job.metadata["telegram_message_id"] = message_id
             except Exception:
-                # Never send a replacement message after an edit failure:
-                # that would create duplicate notifications.
                 logging.getLogger("velofetch").debug(
                     "Telegram notification update failed", exc_info=True
                 )
 
     uploader = WzgramUploader(client, settings.upload_workers)
-    workers = WorkerManager(settings, queue, downloader, uploader, notify)
+    filenext_uploader = (
+        FileNextUploader(settings.filenext_api_key, settings.filenext_upload_workers)
+        if settings.filenext_api_key else None
+    )
+    workers = WorkerManager(settings, queue, downloader, uploader, notify, filenext_uploader)
     handlers = BotHandlers(client, settings, queue, workers, notify)
     handlers.register()
 
@@ -108,7 +107,9 @@ async def main():
         await workers.start()
         me = await client.get_me()
         logging.getLogger("velofetch").info(
-            "Connected as @%s", getattr(me, "username", None)
+            "Connected as @%s · FileNext %s",
+            getattr(me, "username", None),
+            "enabled" if filenext_uploader else "disabled (no API key)",
         )
         await asyncio.Event().wait()
     finally:
