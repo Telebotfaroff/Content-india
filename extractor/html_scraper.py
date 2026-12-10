@@ -67,12 +67,12 @@ def _extract_embedded_sources(page: str, base_url: str) -> tuple[list[tuple[str,
             media.append((value, label))
 
     attr_re = re.compile(
-        r"""\\b(src|href|data-src|data-file|data-video|data-hls|data-dash|data-mp4|data-url|data-embed|file|source|content)\\s*=\\s*["']([^"']+)["']""",
+        r"""\b(src|href|data-src|data-file|data-video|data-hls|data-dash|data-mp4|data-url|data-embed|file|source|content)\s*=\s*["']([^"']+)["']""",
         re.I,
     )
-    for tag_match in re.finditer(r"<(?:video|source|iframe|embed|object|div|a)\\b[^>]*>", page, re.I):
+    for tag_match in re.finditer(r"<(?:video|source|iframe|embed|object|div|a)\b[^>]*>", page, re.I):
         tag = tag_match.group(0)
-        name_match = re.match(r"<(\\w+)", tag)
+        name_match = re.match(r"<(\w+)", tag)
         name = name_match.group(1).lower() if name_match else ""
         for attr, raw in attr_re.findall(tag):
             full = _resolve(base_url, raw)
@@ -82,28 +82,28 @@ def _extract_embedded_sources(page: str, base_url: str) -> tuple[list[tuple[str,
                 if full not in seen_frames:
                     seen_frames.add(full)
                     frames.append(full)
-            elif VIDEO_EXT.search(full) or re.search(r"(?:\\.php|/)(?:video|stream|play|download|file)(?:[/?]|$)", full, re.I):
+            elif VIDEO_EXT.search(full) or re.search(r"(?:\.php|/)(?:video|stream|play|download|file)(?:[/?]|$)", full, re.I):
                 add(raw, f"{name.title()} {attr}")
 
     # Player configuration objects and escaped URLs in inline scripts.
-    for match in re.finditer(r"""["']((?:https?:)?(?:\\/\\/)[^"'<>\\s]+?)["']""", page, re.I):
-        raw = match.group(1).replace(r"\\/", "/")
+    for match in re.finditer(r"""["']((?:https?:)?(?:\/\/)[^"'<>\s]+?)["']""", page, re.I):
+        raw = match.group(1).replace(r"\/", "/")
         if VIDEO_EXT.search(raw):
             add(raw, "Embedded player source")
 
     config_re = re.compile(
-        r"""(?:file|src|source|hls|dash|url|videoUrl|contentUrl)\\s*["']?\\s*:\\s*["']([^"']+)["']""",
+        r"""(?:file|src|source|hls|dash|url|videoUrl|contentUrl)\s*["']?\s*:\s*["']([^"']+)["']""",
         re.I,
     )
     for match in config_re.finditer(page):
-        raw = match.group(1).replace(r"\\/", "/").replace(r"\\u0026", "&")
+        raw = match.group(1).replace(r"\/", "/").replace(r"\u0026", "&")
         if VIDEO_EXT.search(raw) or raw.startswith(("http://", "https://", "//", "/")):
             add(raw, "Player configuration")
 
     # HLS/DASH and direct files embedded in scripts or serialized JSON.
-    pattern = r"""(?:https?:)?(?:\\/\\/|/)[^"'<>\\s]+?\\.(?:m3u8|mpd|mp4|mkv|webm|m4v)(?:\\?[^"'<>\\s]*)?"""
+    pattern = r"""(?:https?:)?(?:\/\/|/)[^"'<>\s]+?\.(?:m3u8|mpd|mp4|mkv|webm|m4v)(?:\?[^"'<>\s]*)?"""
     for match in re.finditer(pattern, page, re.I):
-        add(match.group(0).replace(r"\\/", "/"), "Embedded media URL")
+        add(match.group(0).replace(r"\/", "/"), "Embedded media URL")
 
     return media, frames
 
