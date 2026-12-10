@@ -46,7 +46,7 @@ Set `ADMIN_ID` to your numeric Telegram user ID to enable owner-only `/channel` 
 
 ## FileNext uploads
 
-Set `FILENEXT_API_KEY` using a key created at `https://filenext.in/account/api-keys`. Each `/ytdlp` and `/fetch` download menu then includes a **FileNext ON/OFF** toggle. Enable it to send the same completed video to FileNext and the selected Telegram destination concurrently. FileNext uses the v1 chunked-upload API, requests signed part URLs, retries failed parts, and returns a public share URL. Files larger than 100 MB are handled through chunked uploads. Set `FILENEXT_UPLOAD_WORKERS` to control FileNext concurrency independently. The key is optional; without it, the FileNext toggle is hidden. Keep the key in an environment variable and never commit it. Failed dual-destination jobs retain their local file; an interrupted FileNext upload ID is retained in the in-memory job metadata for a later retry path.
+Set `FILENEXT_API_KEY` using a key created at `https://filenext.in/account/api-keys`. Each `/ytdlp` and `/fetch` download menu then includes a **FileNext ON/OFF** toggle. Enable it to send the same completed video to FileNext and the selected Telegram destination concurrently. FileNext uses the v1 chunked-upload API, requests signed part URLs, retries failed parts, and returns a public share URL. Files larger than 100 MB are handled through chunked uploads. Set `FILENEXT_UPLOAD_WORKERS` to control FileNext concurrency independently. The key is optional; without it, the FileNext toggle is hidden. Keep the key in an environment variable and never commit it. Failed dual-destination jobs retain their local file; an interrupted FileNext upload ID is retained in the in-memory job metadata for a future retry workflow.
 
 ## Telegram notifications
 
