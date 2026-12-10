@@ -39,3 +39,15 @@ def test_deduplicates_same_media_url():
     """
     media, _ = _extract_embedded_sources(page, "https://site.test/")
     assert len([url for url, _ in media if url == "https://cdn.test/movie.mp4"]) == 1
+
+
+
+def test_detects_direct_media_iframe_and_php_player_endpoint():
+    page = """
+    <iframe src="https://cdn.test/movie.mp4"></iframe>
+    <video data-file="https://player.test/stream.php?token=abc"></video>
+    """
+    media, frames = _extract_embedded_sources(page, "https://site.test/")
+    assert "https://cdn.test/movie.mp4" in {url for url, _ in media}
+    assert "https://player.test/stream.php?token=abc" in {url for url, _ in media}
+    assert frames == []
