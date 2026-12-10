@@ -18,7 +18,7 @@ Python-only Telegram video downloader and uploader.
 - `/fetch <url>` — scan a page for discovered posts and direct streams
 - `/autofetch` — learn a site's pagination from page 1 and page 2 URLs, scan a chosen number of pages, deduplicate posts and queue them as one batch (default quality: 1080p)
 - `/queue` — show current in-memory jobs
-- `/channel` — owner-only private upload-channel manager; add/change/remove the destination from Telegram
+- `/channel` — owner-only Telegram video upload-channel manager\n- `/filenextchannel` — owner-only FileNext share-link post-channel manager
 - `/cancel <job_id>` — cancel a job
 
 Reply to a message containing a URL with `/ytdlp` or `/fetch` to use its URL. `/autofetch` is a separate guided flow: send the base URL, the page-2 URL, then the total page count (2–200). Use `/cancel` during setup to stop it.
@@ -46,7 +46,7 @@ Set `ADMIN_ID` to your numeric Telegram user ID to enable owner-only `/channel` 
 
 ## FileNext uploads
 
-Set `FILENEXT_API_KEY` using a key created at `https://filenext.in/account/api-keys`. Each `/ytdlp` and `/fetch` download menu then includes a **FileNext ON/OFF** toggle. Enable it to send the same completed video to FileNext and the selected Telegram destination concurrently. FileNext uses the v1 chunked-upload API, requests signed part URLs, retries failed parts, and returns a public share URL. Files larger than 100 MB are handled through chunked uploads. Set `FILENEXT_UPLOAD_WORKERS` to control FileNext concurrency independently. The key is optional; without it, the FileNext toggle is hidden. Keep the key in an environment variable and never commit it. Failed dual-destination jobs retain their local file; an interrupted FileNext upload ID is retained in the in-memory job metadata for a future retry workflow.
+Set `FILENEXT_API_KEY` using a key created at `https://filenext.in/account/api-keys`. Each `/ytdlp` and `/fetch` download menu then includes a **FileNext ON/OFF** toggle. Use `/filenextchannel` to set a separate Telegram channel for FileNext link posts; after each FileNext upload, VeloFetch publishes the video thumbnail as a photo with the video title and public share URL in the caption. The bot validates that it is an administrator with posting permission, and stores the channel ID in `sessions/filenext_post_channel.txt`. Enable it to send the same completed video to FileNext and the selected Telegram destination concurrently. FileNext uses the v1 chunked-upload API, requests signed part URLs, retries failed parts, and returns a public share URL. Files larger than 100 MB are handled through chunked uploads. Set `FILENEXT_UPLOAD_WORKERS` to control FileNext concurrency independently. The key is optional; without it, the FileNext toggle is hidden. Keep the key in an environment variable and never commit it. Failed dual-destination jobs retain their local file; an interrupted FileNext upload ID is retained in the in-memory job metadata for a future retry workflow.
 
 ## Telegram notifications
 
@@ -54,7 +54,7 @@ Each download uses one editable live status message from start to finish—downl
 
 ## Google Colab
 
-Open [VeloFetch_Colab.ipynb](VeloFetch_Colab.ipynb) in Google Colab and run the cells from top to bottom. The notebook clones the repository, installs FFmpeg/aria2 and Python requirements, prompts for Telegram credentials and an optional `FILENEXT_API_KEY`, then starts the bot with live logs. `TARGET_CHANNEL` is optional; you can also add a private channel later with `/channel`.
+Open [VeloFetch_Colab.ipynb](VeloFetch_Colab.ipynb) in Google Colab and run the cells from top to bottom. The notebook clones the repository, installs FFmpeg/aria2 and Python requirements, prompts for Telegram credentials and an optional `FILENEXT_API_KEY`, then starts the bot with live logs. `TARGET_CHANNEL` is optional; you can also add a private Telegram video channel later with `/channel` and a separate FileNext link-post channel with `/filenextchannel`.
 
 The credentials are entered at runtime rather than saved in the notebook. Keep the final run cell active while the bot is running. Colab runtimes are temporary, so the in-memory queue, WZGram session files and local downloads do not survive a runtime reset.
 
