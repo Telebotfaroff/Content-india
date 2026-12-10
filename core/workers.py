@@ -131,14 +131,28 @@ class WorkerManager:
                         f"{format_bytes(int(display_speed))}/s · ETA {format_duration(eta)}",
                     )
 
+                fn_sample_time = upload_started
+                fn_sample_bytes = 0
+
                 async def filenext_progress(current, total):
-                    if total:
-                        job.filenext_progress = min(100.0, current / total * 100)
-                        await self.notify(
-                            job,
-                            f"☁️ FileNext {job.filenext_progress:.1f}% · "
-                            f"{format_bytes(current)}/{format_bytes(total)}",
-                        )
+                    nonlocal fn_sample_time, fn_sample_bytes
+                    if not total:
+                        return
+                    now = time.monotonic()
+                    elapsed = max(0.001, now - fn_sample_time)
+                    speed = max(0, current - fn_sample_bytes) / elapsed
+                    average_speed = current / max(0.001, now - upload_started)
+                    display_speed = speed if speed > 0 else average_speed
+                    eta = (total - current) / display_speed if display_speed > 0 else 0
+                    fn_sample_time = now
+                    fn_sample_bytes = current
+                    job.filenext_progress = min(100.0, current / total * 100)
+                    await self.notify(
+                        job,
+                        f"☁️ FileNext {job.filenext_progress:.1f}% · "
+                        f"{format_bytes(current)}/{format_bytes(total)} · "
+                        f"{format_bytes(int(display_speed))}/s · ETA {format_duration(eta)}",
+                    )
 
                 dest_mode = job.metadata.get("dest_mode", "chat")
                 chat_destination = job.destination or job.metadata.get("telegram_chat_id")
