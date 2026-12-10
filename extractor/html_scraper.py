@@ -55,7 +55,7 @@ async def _head_size(session, url: str, referer: str = "") -> int:
 
 def _extract_embedded_sources(page: str, base_url: str) -> tuple[list[tuple[str, str]], list[str]]:
     """Extract media URLs and iframe URLs without executing page JavaScript."""
-    page = page.replace(r"\\/", "/").replace(r"\\u0026", "&")
+    page = page.replace(r"\/", "/").replace(r"\u0026", "&")
     media: list[tuple[str, str]] = []
     frames: list[str] = []
     seen_media: set[str] = set()
