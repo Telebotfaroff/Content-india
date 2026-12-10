@@ -4,7 +4,7 @@ from wzgram.types import InlineKeyboardMarkup, InlineKeyboardButton
 QUALITIES=["best","2160p","1440p","1080p","720p","480p","360p"]
 LABELS={"best":"Best","2160p":"4K","1440p":"2K","1080p":"1080p","720p":"720p","480p":"480p","360p":"360p"}
 
-def quality_keyboard(key: str, has_channel: bool=False, dest_mode: str="both"):
+def quality_keyboard(key: str, has_channel: bool=False, dest_mode: str="both", has_filenext: bool=False, filenext_enabled: bool=False):
     rows=[
         [InlineKeyboardButton(LABELS[q],callback_data=f"qual|{key}|{q}") for q in QUALITIES[:4]],
         [InlineKeyboardButton(LABELS[q],callback_data=f"qual|{key}|{q}") for q in QUALITIES[4:]],
@@ -15,9 +15,7 @@ def quality_keyboard(key: str, has_channel: bool=False, dest_mode: str="both"):
             InlineKeyboardButton(("✅ " if dest_mode=="channel" else "")+"📢 Channel Only",callback_data=f"dest|{key}|channel"),
             InlineKeyboardButton(("✅ " if dest_mode=="both" else "")+"💬+📢 Chat + Channel",callback_data=f"dest|{key}|both"),
         ])
-    return InlineKeyboardMarkup(rows)
-
-def fetch_keyboard(key: str, info: dict, page: int=0, mode: str="posts", has_channel: bool=False, dest_mode: str="both"):
+    if has_filenext:\n        rows.append([InlineKeyboardButton(("✅ " if filenext_enabled else "") + "☁️ FileNext " + ("ON" if filenext_enabled else "OFF"), callback_data=f"fn|{key}")])\n    return InlineKeyboardMarkup(rows)\n\ndef fetch_keyboard(key: str, info: dict, page: int=0, mode: str="posts", has_channel: bool=False, dest_mode: str="both", has_filenext: bool=False, filenext_enabled: bool=False):
     rows=[]; posts=info.get("discoveredPosts",[]); links=info.get("directLinks",[])
     if mode=="posts" and posts:
         start=page*5
@@ -44,9 +42,7 @@ def fetch_keyboard(key: str, info: dict, page: int=0, mode: str="posts", has_cha
             InlineKeyboardButton(("✅ " if dest_mode=="channel" else "")+"📢 Channel Only",callback_data=f"fdest|{key}|channel"),
             InlineKeyboardButton(("✅ " if dest_mode=="both" else "")+"💬+📢 Chat + Channel",callback_data=f"fdest|{key}|both"),
         ])
-    return InlineKeyboardMarkup(rows)
-
-def batch_quality_keyboard(key: str):
+    if has_filenext:\n        rows.append([InlineKeyboardButton(("✅ " if filenext_enabled else "") + "☁️ FileNext " + ("ON" if filenext_enabled else "OFF"), callback_data=f"fn|{key}")])\n    return InlineKeyboardMarkup(rows)\n\ndef batch_quality_keyboard(key: str):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(q,callback_data=f"fqual|{key}|{q}") for q in ("1080p","720p","480p")]
     ])
