@@ -23,7 +23,12 @@ class BotHandlers:
         self.pending = {}
         self.autofetch_sessions = {}
         self.channel_sessions = {}
+        self.filenext_channel_sessions = {}
         self.target_channel_path = settings.session_dir / "target_channel.txt"
+        self.filenext_channel_path = settings.session_dir / "filenext_post_channel.txt"
+        self.filenext_post_channel = ""
+        if self.filenext_channel_path.exists():
+            self.filenext_post_channel = self.filenext_channel_path.read_text(encoding="utf-8").strip()
         self.target_channel = settings.target_channel
         if self.target_channel_path.exists():
             self.target_channel = self.target_channel_path.read_text(encoding="utf-8").strip()
@@ -35,6 +40,12 @@ class BotHandlers:
         rows = [[InlineKeyboardButton("➕ Add / Change private channel", callback_data="chadd")]]
         if self.target_channel:
             rows.append([InlineKeyboardButton("🗑 Remove channel", callback_data="chremove")])
+        return InlineKeyboardMarkup(rows)
+
+    def _filenext_channel_keyboard(self):
+        rows = [[InlineKeyboardButton("➕ Set / Change FileNext post channel", callback_data="fnchadd")]]
+        if self.filenext_post_channel:
+            rows.append([InlineKeyboardButton("🗑 Remove FileNext post channel", callback_data="fnchremove")])
         return InlineKeyboardMarkup(rows)
 
     def _metadata(self, req: dict) -> dict:
@@ -66,7 +77,8 @@ class BotHandlers:
                 "/fetch <url> — scan a page for posts and direct streams\n"
                 "/autofetch — learn pagination and queue posts from multiple pages\n"
                 "/queue — show in-memory jobs\n"
-                "/channel — manage private upload channel (owner only)\n"
+                "/channel — manage Telegram video upload channel (owner only)\n"
+                "/filenextchannel — manage FileNext link-post channel (owner only)\n"
                 "/cancel [job_id] — cancel AutoFetch/channel setup or a job\n\n"
                 "You can also reply to a message containing a URL with /ytdlp or /fetch."
             )
@@ -82,6 +94,22 @@ class BotHandlers:
                 "\n\nAdd the channel ID or forward a post from that channel. "
                 "The bot must be an administrator with permission to post.",
                 reply_markup=self._channel_keyboard(),
+            )
+
+        @self.client.on_message(filters.command(["filenextchannel", "fnchannel"]))
+        async def filenext_channel_cmd(_, message):
+            if not self._is_owner(getattr(message, "from_user", None)):
+                await message.reply_text("⛔ This command is owner-only.")
+                return
+            if not self.settings.filenext_api_key:
+                await message.reply_text("Set FILENEXT_API_KEY first, then restart VeloFetch.")
+                return
+            current = f"\\nCurrent FileNext post channel: `{self.filenext_post_channel}`" if self.filenext_post_channel else "\\nNo FileNext post channel configured."
+            await message.reply_text(
+                "☁️ **FileNext link-post channel**" + current +
+                "\\n\\nAfter each FileNext upload, VeloFetch posts the video thumbnail, title and public share link here. "
+                "Add the channel ID or forward a post from that channel. The bot must be an administrator with permission to post photos/messages.",
+                reply_markup=self._filenext_channel_keyboard(),
             )
 
         @self.client.on_message(filters.command(["ytdlp", "ytdl"]))
@@ -153,6 +181,45 @@ class BotHandlers:
             if text.startswith("/"):
                 return
             session_key = (message.chat.id, getattr(message.from_user, "id", message.chat.id))
+            if session_key in self.filenext_channel_sessions:
+                channel_id = None
+                forwarded = getattr(message, "forward_from_chat", None)
+                if forwarded is None:
+                    origin = getattr(message, "forward_origin", None)
+                    forwarded = getattr(origin, "chat", None) if origin else None
+                if forwarded is not None:
+                    channel_id = getattr(forwarded, "id", None)
+                if channel_id is None:
+                    candidate = text.strip()
+                    if candidate.startswith("@") or candidate.lstrip("-").isdigit():
+                        channel_id = candidate
+                if channel_id is None:
+                    await message.reply_text("Send a channel ID or @username, or forward a post from the target channel. Send /cancel to stop.")
+                    return
+                try:
+                    chat = await self.client.get_chat(channel_id)
+                    if str(getattr(chat, "type", "")).lower().split(".")[-1] != "channel":
+                        raise ValueError("That ID is not a Telegram channel.")
+                    me = await self.client.get_me()
+                    member = await self.client.get_chat_member(chat.id, me.id)
+                    status = str(getattr(member, "status", "")).lower().split(".")[-1]
+                    if status not in ("administrator", "creator", "owner"):
+                        raise ValueError("The bot is not an administrator in that channel.")
+                    if getattr(member, "can_post_messages", None) is False:
+                        raise ValueError("The bot cannot post messages in that channel.")
+                    self.filenext_post_channel = str(chat.id)
+                    self.filenext_channel_path.parent.mkdir(parents=True, exist_ok=True)
+                    self.filenext_channel_path.write_text(self.filenext_post_channel, encoding="utf-8")
+                    self.filenext_channel_sessions.pop(session_key, None)
+                    await message.reply_text(
+                        f"✅ FileNext post channel saved: **{getattr(chat, 'title', 'Channel')}**\\n"
+                        f"ID: `{self.filenext_post_channel}`\\n"
+                        "Each successful FileNext upload will post its thumbnail, title and share link here."
+                    )
+                except Exception as exc:
+                    await message.reply_text(f"❌ Could not add FileNext post channel: {exc}\\nTry again or send /cancel.")
+                return
+
             if session_key in self.channel_sessions:
                 channel_id = None
                 forwarded = getattr(message, "forward_from_chat", None)
@@ -312,7 +379,9 @@ class BotHandlers:
             parts = (message.text or "").split(maxsplit=1)
             session_key = (message.chat.id, getattr(message.from_user, "id", message.chat.id))
             if len(parts) < 2:
-                if self.channel_sessions.pop(session_key, None):
+                if self.filenext_channel_sessions.pop(session_key, None):
+                    await message.reply_text("🛑 FileNext channel setup cancelled.")
+                elif self.channel_sessions.pop(session_key, None):
                     await message.reply_text("🛑 Channel setup cancelled.")
                 elif self.autofetch_sessions.pop(session_key, None):
                     await message.reply_text("🛑 AutoFetch setup cancelled.")
@@ -335,6 +404,33 @@ class BotHandlers:
             action = parts[0]
             if action == "noop":
                 await query.answer()
+                return
+
+            if action in ("fnchadd", "fnchremove"):
+                if not self._is_owner(getattr(query, "from_user", None)):
+                    await query.answer("Owner only", show_alert=True)
+                    return
+                if not self.settings.filenext_api_key:
+                    await query.answer("Set FILENEXT_API_KEY first", show_alert=True)
+                    return
+                session_key = (query.message.chat.id, query.from_user.id)
+                if action == "fnchadd":
+                    self.filenext_channel_sessions[session_key] = True
+                    await query.message.reply_text(
+                        "Send the FileNext post channel ID (usually -100...) or @username, "
+                        "or forward a post from that channel. The bot must be an admin with post permissions.\\n"
+                        "Send /cancel to stop."
+                    )
+                    await query.answer("Waiting for FileNext post channel")
+                else:
+                    self.filenext_post_channel = ""
+                    self.filenext_channel_path.parent.mkdir(parents=True, exist_ok=True)
+                    self.filenext_channel_path.write_text("", encoding="utf-8")
+                    await query.message.edit_text(
+                        "🗑 FileNext post channel removed. FileNext uploads will no longer publish channel posts.",
+                        reply_markup=self._filenext_channel_keyboard(),
+                    )
+                    await query.answer("FileNext channel removed")
                 return
 
             if action in ("chadd", "chremove"):
