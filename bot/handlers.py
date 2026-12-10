@@ -401,7 +401,7 @@ class BotHandlers:
                     req["dest_mode"] = value
                     await query.answer("Destination updated")
                     await query.message.edit_reply_markup(
-                        reply_markup=quality_keyboard(key, True, req["dest_mode"])
+                        reply_markup=quality_keyboard(key, True, req["dest_mode"], bool(self.settings.filenext_api_key), req.get("filenext_enabled", False))
                     )
                     return
                 job = DownloadJob(
@@ -420,7 +420,7 @@ class BotHandlers:
                     return
                 req["posts_page"] = page
                 await query.message.edit_reply_markup(reply_markup=fetch_keyboard(
-                    key, req["result"], page, "posts", bool(self.target_channel), req["dest_mode"]
+                    key, req["result"], page, "posts", bool(self.target_channel), req["dest_mode"], bool(self.settings.filenext_api_key), req.get("filenext_enabled", False)
                 ))
                 await query.answer()
 
@@ -457,7 +457,7 @@ class BotHandlers:
                     f"Batch quality set to {quality}.",
                     reply_markup=fetch_keyboard(
                         key, req["result"], req.get("posts_page", 0), "posts",
-                        bool(self.target_channel), req["dest_mode"]
+                        bool(self.target_channel), req["dest_mode"], bool(self.settings.filenext_api_key), req.get("filenext_enabled", False)
                     ),
                 )
 
