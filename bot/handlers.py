@@ -43,6 +43,7 @@ class BotHandlers:
             "telegram_message_id": req.get("reply_id"),
             "dest_mode": req.get("dest_mode", "both" if self.target_channel else "chat"),
             "target_channel": self.target_channel,
+            "filenext_enabled": bool(req.get("filenext_enabled", False)),
         }
 
     async def _queue_post(self, req: dict, post: dict, quality: str, batch_id: str | None = None):
@@ -96,10 +97,11 @@ class BotHandlers:
             req = {
                 "url": url, "chat_id": message.chat.id, "reply_id": message.id,
                 "dest_mode": "both" if self.target_channel else "chat",
+                "filenext_enabled": False,
             }
             prompt = await message.reply_text(
                 f"🎬 Select quality for {url}",
-                reply_markup=quality_keyboard(key, bool(self.target_channel), req["dest_mode"]),
+                reply_markup=quality_keyboard(key, bool(self.target_channel), req["dest_mode"], bool(self.settings.filenext_api_key), req.get("filenext_enabled", False)),
             )
             req["reply_id"] = prompt.id
 
@@ -117,6 +119,7 @@ class BotHandlers:
             req = {
                 "url": url, "chat_id": message.chat.id, "reply_id": status.id,
                 "dest_mode": "both" if self.target_channel else "chat",
+                "filenext_enabled": False,
                 "batch_quality": "1080p", "posts_page": 0,
             }
             self.pending[key] = req
@@ -128,7 +131,7 @@ class BotHandlers:
                 await status.edit_text(
                     f"🌐 **{data['title']}**\nPosts: {len(data['discoveredPosts'])} · Streams: {len(data['directLinks'])}",
                     reply_markup=fetch_keyboard(
-                        key, data, 0, mode, bool(self.target_channel), req["dest_mode"]
+                        key, data, 0, mode, bool(self.target_channel), req["dest_mode"], bool(self.settings.filenext_api_key), req.get("filenext_enabled", False)
                     ),
                 )
             except Exception as exc:
@@ -273,6 +276,7 @@ class BotHandlers:
                         "chat_id": message.chat.id,
                         "reply_id": status.id,
                         "dest_mode": "both" if self.target_channel else "chat",
+                        "filenext_enabled": False,
                     }
                     batch_id = uuid.uuid4().hex[:8]
                     queued = 0
@@ -354,6 +358,31 @@ class BotHandlers:
                         reply_markup=self._channel_keyboard(),
                     )
                     await query.answer("Channel removed")
+                return
+
+            if action == "fn" and len(parts) == 2:
+                key = parts[1]
+                req = self.pending.get(key)
+                if not req:
+                    await query.answer("Request expired", show_alert=True)
+                    return
+                if not self.settings.filenext_api_key:
+                    await query.answer("Set FILENEXT_API_KEY to enable FileNext", show_alert=True)
+                    return
+                req["filenext_enabled"] = not req.get("filenext_enabled", False)
+                await query.answer("FileNext " + ("enabled" if req["filenext_enabled"] else "disabled"))
+                if "result" in req:
+                    await query.message.edit_reply_markup(reply_markup=fetch_keyboard(
+                        key, req["result"], req.get("posts_page", 0),
+                        "posts" if req["result"]["discoveredPosts"] else "links",
+                        bool(self.target_channel), req["dest_mode"],
+                        bool(self.settings.filenext_api_key), req["filenext_enabled"]
+                    ))
+                else:
+                    await query.message.edit_reply_markup(reply_markup=quality_keyboard(
+                        key, bool(self.target_channel), req["dest_mode"],
+                        bool(self.settings.filenext_api_key), req["filenext_enabled"]
+                    ))
                 return
 
             if action in ("qual", "dest") and len(parts) == 3:
@@ -449,7 +478,7 @@ class BotHandlers:
                 await query.message.edit_reply_markup(reply_markup=fetch_keyboard(
                     key, req["result"], req.get("posts_page", 0),
                     "posts" if req["result"]["discoveredPosts"] else "links",
-                    bool(self.target_channel), mode
+                    bool(self.target_channel), mode, bool(self.settings.filenext_api_key), req.get("filenext_enabled", False)
                 ))
 
             elif action == "fpostdl" and len(parts) == 3:
